@@ -9,6 +9,7 @@
 // "files/…": scopedBucket adds the account's part.
 
 import { appOrigins, authFor } from "./auth.ts";
+import { MeetError, meetRoute } from "./meet.ts";
 import { scopedBucket, type Bucket, type Env } from "./types.ts";
 
 const MAX_FILE_BYTES = 50 * 1024 * 1024;
@@ -188,7 +189,13 @@ async function route(request: Request, env: Env): Promise<Response> {
 
   // Everything else is someone's files, so they must be signed in.
   const session = await authFor(env).api.getSession({ headers: request.headers });
-  if (!session) throw new HttpError(401, "Please sign in to use your files.");
+  if (!session) {
+    throw new HttpError(401, pathname.startsWith("/api/meet") ? "Please sign in to use Meet." : "Please sign in to use your files.");
+  }
+
+  // Video meetings (meet.ts).
+  if (pathname === "/api/meet" || pathname.startsWith("/api/meet/")) return meetRoute(request, env, session.user);
+
   const bucket = scopedBucket(env.FILES, `users/${session.user.id}/`);
 
   // List a folder: GET /api/list?path=Documents/Homework
@@ -310,7 +317,7 @@ async function respond(request: Request, env: Env): Promise<Response> {
   try {
     return await route(request, env);
   } catch (error) {
-    if (error instanceof HttpError) return json({ error: error.message }, error.status);
+    if (error instanceof HttpError || error instanceof MeetError) return json({ error: error.message }, error.status);
     console.error(error);
     return json({ error: "Something went wrong. Please try again." }, 500);
   }

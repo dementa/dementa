@@ -11,7 +11,7 @@
 //
 // Exit shortcut: Ctrl+Shift+Alt+Q (on a Mac: Control+Shift+Option+Q)
 
-const { app, BrowserWindow, ipcMain, net, powerMonitor, protocol, session } = require("electron");
+const { app, BrowserWindow, desktopCapturer, ipcMain, net, powerMonitor, protocol, session } = require("electron");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
 const hosts = require("../src/os/browser/hosts.json");
@@ -138,6 +138,19 @@ function setUpCloudSignIn() {
   });
 }
 
+/** Meet's screen sharing: the system's own picker where there is one, otherwise the whole screen. */
+function setUpScreenSharing() {
+  session.defaultSession.setDisplayMediaRequestHandler(
+    (_request, callback) => {
+      desktopCapturer
+        .getSources({ types: ["screen"] })
+        .then((sources) => (sources[0] ? callback({ video: sources[0] }) : callback({})))
+        .catch(() => callback({}));
+    },
+    { useSystemPicker: true },
+  );
+}
+
 function setUpBrowserSession() {
   const browser = session.fromPartition(BROWSER_PARTITION);
 
@@ -196,6 +209,7 @@ app.on("second-instance", () => {
 app.whenReady().then(() => {
   protocol.handle("app", serveApp);
   setUpBrowserSession();
+  setUpScreenSharing();
   setUpCloudSignIn();
 
   // Start Dementa OS automatically when the user signs in to the computer.

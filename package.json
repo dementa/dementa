@@ -112,7 +112,11 @@
       "icon": "electron/assets/icon.png",
       "category": "public.app-category.education",
       "identity": null,
-      "hardenedRuntime": false
+      "hardenedRuntime": false,
+      "extendInfo": {
+        "NSCameraUsageDescription": "Meet uses the camera for video calls.",
+        "NSMicrophoneUsageDescription": "Meet uses the microphone for video calls."
+      }
     },
     "dmg": {
       "artifactName": "Dementa-OS-${version}-mac.${ext}"

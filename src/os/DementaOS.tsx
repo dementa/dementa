@@ -30,6 +30,7 @@ import { AppTile } from "./common";
 import { ContextMenu, menuAt, type MenuEntry, type OpenMenu } from "./ContextMenu";
 import { DEFAULT_DESKTOP_VIEW, DesktopIcons, resetDesktopLayout, type DesktopView, type IconSort } from "./Desktop";
 import { DocsApp, type DocsRequest } from "./docs/DocsApp";
+import { MeetApp } from "./meet/MeetApp";
 import { PropertiesDialog, type PropertiesInfo } from "./PropertiesDialog";
 import { FilesApp, type FilesRequest } from "./FilesApp";
 import { SettingsApp } from "./SettingsApp";
@@ -321,6 +322,8 @@ export function DementaOS() {
             <TerminalApp account={account} />
           ) : win.appId === "browser" ? (
             <BrowserApp onActivate={() => dispatch({ type: "focus", appId: "browser" })} />
+          ) : win.appId === "meet" ? (
+            <MeetApp account={account} />
           ) : win.appId === "calculator" ? (
             <CalculatorApp />
           ) : (

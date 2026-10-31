@@ -10,6 +10,7 @@ import {
   Sheet,
   SquareTerminal,
   Trash2,
+  Video,
   type LucideIcon,
 } from "lucide-react";
 
@@ -18,6 +19,7 @@ export type AppId =
   | "sheets"
   | "slides"
   | "browser"
+  | "meet"
   | "files"
   | "assignments"
   | "paint"
@@ -48,6 +50,7 @@ export const APPS: AppDef[] = [
   { id: "sheets", name: "Sheets", kind: "Office", icon: Sheet, color: "linear-gradient(135deg,#34c77b,#16935a)", blurb: "Make tables, do maths and draw charts." },
   { id: "slides", name: "Slides", kind: "Office", icon: Presentation, color: "linear-gradient(135deg,#ffb03a,#f07b16)", blurb: "Build presentations and slideshows." },
   { id: "browser", name: "Browser", kind: "Internet", icon: Globe, color: "linear-gradient(135deg,#38bdf8,#0e7ad1)", blurb: "Browse the web.", size: { w: 960, h: 640 } },
+  { id: "meet", name: "Meet", kind: "Internet", icon: Video, color: "linear-gradient(135deg,#2dd4bf,#0f766e)", blurb: "Video calls, chat and screen sharing.", size: { w: 1080, h: 680 } },
   { id: "files", name: "Files", kind: "System", icon: Folder, image: "/icons/folder.svg", color: "linear-gradient(135deg,#ffd45c,#f2a91c)", blurb: "Browse your folders and files.", size: { w: 940, h: 600 } },
   { id: "assignments", name: "Tasks", kind: "Tools", icon: ClipboardList, color: "linear-gradient(135deg,#a77bff,#7041e0)", blurb: "Keep track of your to-dos." },
   { id: "paint", name: "Paint", kind: "Tools", icon: Palette, color: "linear-gradient(135deg,#ff7aa8,#e0346f)", blurb: "Draw and colour pictures." },
@@ -58,7 +61,7 @@ export const APPS: AppDef[] = [
 ];
 
 /** Apps that work today; the rest still show "Coming soon". */
-export const READY_APPS = new Set<AppId>(["docs", "browser", "files", "calculator", "terminal", "settings"]);
+export const READY_APPS = new Set<AppId>(["docs", "browser", "meet", "files", "calculator", "terminal", "settings"]);
 
 export function getApp(id: AppId): AppDef {
   return APPS.find((a) => a.id === id)!;
