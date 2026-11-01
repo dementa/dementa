@@ -156,7 +156,7 @@ export function FilesApp({
   picker,
 }: {
   request?: FilesRequest | null;
-  /** Opens a document (.html) in Docs instead of previewing it. */
+  /** Opens a document in Docs (.docx, .html) or a workbook in Sheets (.xlsx, .csv) instead of previewing it. */
   onOpenDocument?: (path: string) => void;
   /** Shows Files as another app's Open or Save window. */
   picker?: FilePicker;
@@ -310,7 +310,7 @@ export function FilesApp({
     if (item.kind === "folder") go({ kind: "folder", path: item.path });
     else if (picker?.mode === "open") picker.onPick(item.path);
     else if (picker) select(item);
-    else if (onOpenDocument && /\.(docx|html?)$/i.test(item.name)) onOpenDocument(item.path);
+    else if (onOpenDocument && /\.(docx|html?|xlsx|xlsm|csv)$/i.test(item.name)) onOpenDocument(item.path);
     else setPreview(item);
   }
 
