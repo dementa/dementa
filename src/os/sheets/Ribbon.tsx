@@ -56,7 +56,7 @@ import {
 } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { ColourPicker } from "../docs/ribbon/ColourPicker";
-import { Big, Divider, Group, keepFocus, MenuButton, MenuItem, Row, Split, Stack, Tool } from "../docs/ribbon/parts";
+import { Big, Divider, Group, keepFocus, MenuButton, MenuItem, Row, Split, Stack, Tool, wheelSideways } from "../docs/ribbon/parts";
 import { CATALOG, CATEGORIES, type Category } from "./formula/catalog";
 import { changeDecimals, formatValue, FORMATS, type Scalar } from "./format";
 import { ACCENT } from "./Grid";
@@ -164,7 +164,7 @@ export function SheetsRibbon({ a, onFile }: { a: Actions; onFile: () => void }) 
   const [collapsed, setCollapsed] = useState(false);
   return (
     <div className="shrink-0">
-      <div role="tablist" aria-label="Ribbon" className="flex items-end overflow-x-auto px-1 pt-0.5" style={{ background: RIBBON_GREEN }}>
+      <div role="tablist" aria-label="Ribbon" onWheel={wheelSideways} className="flex items-end overflow-x-auto px-1 pt-0.5 [scrollbar-width:none]" style={{ background: RIBBON_GREEN }}>
         <button onMouseDown={keepFocus} onClick={onFile} className="shrink-0 px-3 pt-1 pb-1.5 text-[13px] text-white hover:bg-white/15">
           File
         </button>
@@ -193,9 +193,9 @@ export function SheetsRibbon({ a, onFile }: { a: Actions; onFile: () => void }) 
         )}
       </div>
       {!collapsed && (
-        <div role="toolbar" aria-label={`${tab} tools`} className="relative flex min-h-[96px] flex-wrap items-stretch gap-y-1 border-b border-slate-200 bg-slate-50 py-1.5 pr-7 pl-1">
+        <div role="toolbar" onWheel={wheelSideways} aria-label={`${tab} tools`} className="relative flex min-h-[96px] flex-wrap items-stretch gap-y-1 border-b border-slate-200 bg-slate-50 py-1.5 pr-7 pl-1 narrow:flex-nowrap narrow:overflow-x-auto narrow:overscroll-x-contain narrow:pr-0 narrow:[scrollbar-width:thin]">
           {tab === "home" ? <HomeTab a={a} /> : tab === "formulas" ? <FormulasTab a={a} /> : tab === "data" ? <DataTab a={a} /> : <ViewTab a={a} />}
-          <button title="Collapse the ribbon" aria-label="Collapse the ribbon" onMouseDown={keepFocus} onClick={() => setCollapsed(true)} className="absolute right-1 bottom-1 rounded p-0.5 text-slate-500 hover:bg-slate-200">
+          <button title="Collapse the ribbon" aria-label="Collapse the ribbon" onMouseDown={keepFocus} onClick={() => setCollapsed(true)} className="absolute right-1 bottom-1 rounded p-0.5 text-slate-500 hover:bg-slate-200 narrow:sticky narrow:right-0 narrow:ml-auto narrow:shrink-0 narrow:self-end narrow:rounded-none narrow:bg-slate-50 narrow:p-1.5 narrow:shadow-[-6px_0_6px_-4px_rgba(0,0,0,.15)]">
             <ChevronUp size={14} />
           </button>
         </div>

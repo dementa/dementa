@@ -193,7 +193,9 @@ export function DocsApp({ request }: { request?: DocsRequest | null }) {
   const [freshComment, setFreshComment] = useState<string | null>(null);
   const [author, setAuthor] = useState("Author");
   /** View tab: the view, Focus, Immersive Reader, and what's shown (remembered for next time). */
-  const [viewMode, setViewMode] = useState<ViewMode>("print");
+  // On a phone a whole page doesn't fit across the screen, so the text flows to the screen's width
+  // instead (Web Layout, like Word's mobile view). The page layout is kept for printing and saving.
+  const [viewMode, setViewMode] = useState<ViewMode>(() => (typeof window !== "undefined" && window.innerWidth < 640 ? "web" : "print"));
   const [focusMode, setFocusMode] = useState(false);
   const [immersive, setImmersive] = useState(false);
   const [shown, setShown] = useState(readShown);
@@ -1061,18 +1063,35 @@ export function DocsApp({ request }: { request?: DocsRequest | null }) {
       </div>
 
       {/* Status bar */}
-      <div className={`flex items-center gap-4 border-t border-slate-200 bg-surface px-3 py-1 text-xs text-slate-600 ${focusMode || reading ? "hidden" : ""}`}>
-        <span>
+      <div className={`flex items-center gap-4 border-t border-slate-200 bg-surface px-3 py-1 text-xs whitespace-nowrap text-slate-600 narrow:gap-3 narrow:px-2 ${focusMode || reading ? "hidden" : ""}`}>
+        <span className={flowing ? "narrow:hidden" : ""}>
           Page {atPage} of {pages}
         </span>
         <span>
           {words} {words === 1 ? "word" : "words"}
         </span>
-        <span>
+        <span className="narrow:hidden">
           {characters} {characters === 1 ? "character" : "characters"}
         </span>
+        {/* Back to the page as it prints, or to text that fits the screen (phones open in Web Layout) */}
+        <button
+          type="button"
+          onClick={() => {
+            if (viewMode !== "web") {
+              // Text that fits the screen reads at its real size.
+              setViewMode("web");
+              return setZoom(100);
+            }
+            setViewMode("print");
+            // A whole page is wider than a phone: shrink it to fit across the screen.
+            window.requestAnimationFrame(() => fit("width"));
+          }}
+          className={`hidden rounded px-1.5 py-0.5 hover:bg-slate-100 ${viewMode === "web" || viewMode === "print" ? "narrow:block" : ""}`}
+        >
+          {viewMode === "web" ? "Page view" : "Fit to screen"}
+        </button>
         <label className="ml-auto flex items-center gap-1.5">
-          Zoom
+          <span className="narrow:hidden">Zoom</span>
           <button type="button" title="Zoom Out" aria-label="Zoom Out" disabled={zoom <= 10} onClick={() => setZoom(Math.ceil(zoom / 10) * 10 - 10)} className="rounded px-1.5 hover:bg-slate-100 disabled:opacity-40">
             −
           </button>

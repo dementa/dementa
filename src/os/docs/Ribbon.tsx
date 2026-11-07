@@ -20,7 +20,7 @@ import { ReviewTab, type ReviewView } from "./ribbon/ReviewTab";
 import { ImmersiveTab, OutliningTab, ViewTab, type ViewControls } from "./ribbon/ViewTab";
 import { PictureTab } from "./ribbon/PictureTab";
 import { ShapeTab } from "./ribbon/ShapeTab";
-import { Group, keepFocus } from "./ribbon/parts";
+import { Group, keepFocus, wheelSideways } from "./ribbon/parts";
 
 type Tab = "home" | "insert" | "design" | "layout" | "references" | "mailings" | "review" | "view" | "help" | Contextual;
 /** Tabs that only show while a table, chart, picture or shape is selected, like Word's coloured ones. */
@@ -129,7 +129,7 @@ export function Ribbon({ editor, title, headerFooter, layout, onLayout, onError,
 
   return (
     <div className="shrink-0">
-      <div role="tablist" aria-label="Ribbon" className="flex items-end overflow-x-auto px-1 pt-0.5" style={{ background: RIBBON_BLUE }}>
+      <div role="tablist" aria-label="Ribbon" onWheel={wheelSideways} className="flex items-end overflow-x-auto px-1 pt-0.5 [scrollbar-width:none]" style={{ background: RIBBON_BLUE }}>
         <button
           onMouseDown={keepFocus}
           onClick={onFile}
@@ -154,8 +154,9 @@ export function Ribbon({ editor, title, headerFooter, layout, onLayout, onError,
       {!collapsed && (
         <div
           role="toolbar"
+          onWheel={wheelSideways}
           aria-label={`${shown} tools`}
-          className="relative flex min-h-[96px] flex-wrap items-stretch gap-y-1 border-b border-slate-200 bg-slate-50 py-1.5 pr-7 pl-1"
+          className="relative flex min-h-[96px] flex-wrap items-stretch gap-y-1 border-b border-slate-200 bg-slate-50 py-1.5 pr-7 pl-1 narrow:flex-nowrap narrow:overflow-x-auto narrow:overscroll-x-contain narrow:pr-0 narrow:[scrollbar-width:thin]"
         >
           {shown === "home" ? (
             <HomeTab editor={editor} onError={onError} onFind={onFind} showMarks={showMarks} onShowMarks={() => setShowMarks((s) => !s)} />
@@ -201,7 +202,7 @@ export function Ribbon({ editor, title, headerFooter, layout, onLayout, onError,
             aria-label="Collapse the ribbon"
             onMouseDown={keepFocus}
             onClick={() => setCollapsed(true)}
-            className="absolute right-1 bottom-1 rounded p-0.5 text-slate-500 hover:bg-slate-200"
+            className="absolute right-1 bottom-1 rounded p-0.5 text-slate-500 hover:bg-slate-200 narrow:sticky narrow:right-0 narrow:ml-auto narrow:shrink-0 narrow:self-end narrow:rounded-none narrow:bg-slate-50 narrow:p-1.5 narrow:shadow-[-6px_0_6px_-4px_rgba(0,0,0,.15)]"
           >
             <ChevronUp size={14} />
           </button>

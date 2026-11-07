@@ -1726,7 +1726,7 @@ export function SheetsApp({ request }: { request?: SheetsRequest | null }) {
                 focusGrid();
               }
             }}
-            className="h-6 w-24 shrink-0 rounded-sm border border-slate-300 bg-surface px-1.5 text-xs outline-none focus:border-emerald-600"
+            className="h-6 w-24 shrink-0 rounded-sm border border-slate-300 bg-surface px-1.5 text-xs outline-none focus:border-emerald-600 narrow:w-14 pointer-coarse:h-8"
           />
           <span className="flex h-6 shrink-0 items-center gap-0.5 px-1 text-slate-500">
             <button type="button" title="Cancel" aria-label="Cancel" disabled={!edit} onMouseDown={(e) => e.preventDefault()} onClick={cancelEdit} className="rounded p-0.5 hover:bg-slate-100 disabled:opacity-30">
@@ -1843,7 +1843,7 @@ export function SheetsApp({ request }: { request?: SheetsRequest | null }) {
       />
 
       {/* Sheet tabs */}
-      <div className="flex h-8 shrink-0 items-stretch border-t border-slate-200 bg-slate-50 text-xs">
+      <div className="flex h-8 shrink-0 items-stretch border-t border-slate-200 bg-slate-50 text-xs pointer-coarse:h-10">
         <div className="flex min-w-0 flex-1 items-stretch overflow-x-auto" role="tablist" aria-label="Sheets">
           {book.sheets.map((x, i) =>
             x.hidden ? null : renaming === i ? (
@@ -1902,7 +1902,7 @@ export function SheetsApp({ request }: { request?: SheetsRequest | null }) {
       </div>
 
       {/* Status bar */}
-      <div className="flex h-6 shrink-0 items-center gap-4 border-t border-slate-200 bg-surface px-3 text-xs text-slate-600">
+      <div className="flex h-6 shrink-0 items-center gap-4 border-t border-slate-200 bg-surface px-3 text-xs whitespace-nowrap text-slate-600 narrow:gap-2 narrow:px-2">
         <span>{modeText}</span>
         {circularName && <span className="text-amber-700">Circular References: {circularName}</span>}
         {status && (
@@ -1913,11 +1913,11 @@ export function SheetsApp({ request }: { request?: SheetsRequest | null }) {
             </button>
           </span>
         )}
-        <span className="ml-auto flex items-center gap-4">
+        <span className="ml-auto flex min-w-0 items-center gap-4 narrow:gap-2">
           {summary && (
             <>
-              {summary.average !== null && <span>Average: {summary.average}</span>}
-              <span>Count: {summary.count}</span>
+              {summary.average !== null && <span className="narrow:hidden">Average: {summary.average}</span>}
+              <span className="narrow:hidden">Count: {summary.count}</span>
               {summary.numbers > 0 && <span>Sum: {summary.sum}</span>}
             </>
           )}
@@ -1925,7 +1925,7 @@ export function SheetsApp({ request }: { request?: SheetsRequest | null }) {
             <button type="button" title="Zoom Out" aria-label="Zoom Out" onClick={() => setZoom(Math.ceil(zoom / 10) * 10 - 10)} className="rounded px-1.5 hover:bg-slate-100">
               −
             </button>
-            <input type="range" min={10} max={400} value={zoom} aria-label="Zoom" onChange={(e) => setZoom(Number(e.target.value))} className="w-24 accent-emerald-700" />
+            <input type="range" min={10} max={400} value={zoom} aria-label="Zoom" onChange={(e) => setZoom(Number(e.target.value))} className="w-24 accent-emerald-700 narrow:hidden" />
             <button type="button" title="Zoom In" aria-label="Zoom In" onClick={() => setZoom(Math.floor(zoom / 10) * 10 + 10)} className="rounded px-1.5 hover:bg-slate-100">
               +
             </button>

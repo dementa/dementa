@@ -1,13 +1,17 @@
 "use client";
 
 import { Copy, Minus, Square, X } from "lucide-react";
-import { useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent, type ReactNode } from "react";
 import { getApp, type OSStyle } from "./apps";
 import { AppGlyph } from "./common";
 import { MIN_H, MIN_W, type Snap, type WinState } from "./windowManager";
 
 /** How close (px) the pointer must get to a screen edge to snap the window there. */
 const SNAP_EDGE = 8;
+/** A window's body narrower than this (px) gets its apps' compact, phone-style layout. */
+const NARROW = 640;
+/** Narrower than this (Tailwind's `sm`), windows always fill the screen, as on a phone. */
+const phoneScreen = () => window.innerWidth < 640;
 /** Pointer travel (px) before a maximised/snapped window detaches, so double-clicks still work. */
 const DETACH_DISTANCE = 6;
 
@@ -48,6 +52,17 @@ export function Window(props: Props) {
     ratio: number;
   } | null>(null);
 
+  // Apps lay themselves out for the room their window has, not the whole screen: a narrow window
+  // on a desktop gets the same compact layout as a phone (the `narrow:` variant, globals.css).
+  const body = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = body.current;
+    if (!el) return;
+    const observer = new ResizeObserver(() => el.toggleAttribute("data-narrow", el.clientWidth < NARROW));
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
   const resize = useRef<{ dir: ResizeDir; px: number; py: number; x: number; y: number; w: number; h: number } | null>(
     null,
   );
@@ -56,6 +71,8 @@ export function Window(props: Props) {
 
   function startDrag(e: PointerEvent<HTMLDivElement>) {
     if ((e.target as HTMLElement).closest("button")) return;
+    // On a phone every window fills the screen; a stray swipe on the title bar shouldn't shrink it.
+    if (phoneScreen()) return;
     const bar = e.currentTarget.getBoundingClientRect();
     drag.current = {
       startX: e.clientX,
@@ -177,14 +194,14 @@ export function Window(props: Props) {
         onPointerDown={onFocus}
       >
         <div
-          className={`flex h-10 shrink-0 touch-none items-center overflow-hidden select-none ${
+          className={`flex h-10 shrink-0 touch-none items-center max-sm:h-9 overflow-hidden select-none ${
             fixed ? "" : mac ? "rounded-t-xl" : "rounded-t-lg"
           } ${mac ? (active ? "bg-slate-100" : "bg-slate-200/70 text-slate-500") : active ? "bg-surface" : "bg-surface text-slate-400"} border-b border-black/10 dark:border-white/10`}
           onPointerDown={startDrag}
           onPointerMove={onDrag}
           onPointerUp={endDrag}
           onPointerCancel={endDrag}
-          onDoubleClick={(e) => !(e.target as HTMLElement).closest("button") && onToggleMax()}
+          onDoubleClick={(e) => !(e.target as HTMLElement).closest("button") && !phoneScreen() && onToggleMax()}
           onContextMenu={props.onTitleMenu}
         >
           {mac ? (
@@ -192,7 +209,7 @@ export function Window(props: Props) {
               <div className="group flex gap-2 pl-3.5">
                 <MacButton color="#ff5f57" label="Close" onClick={onClose} glyph={<X size={9} strokeWidth={3} />} />
                 <MacButton color="#febc2e" label="Minimise" onClick={onMinimize} glyph={<Minus size={9} strokeWidth={3} />} />
-                <MacButton color="#28c840" label="Maximise" onClick={onToggleMax} glyph={<Square size={7} strokeWidth={3} />} />
+                <MacButton className="max-sm:hidden" color="#28c840" label="Maximise" onClick={onToggleMax} glyph={<Square size={7} strokeWidth={3} />} />
               </div>
               <span className="flex-1 pr-16 text-center text-sm font-semibold">{app.name}</span>
             </>
@@ -201,7 +218,7 @@ export function Window(props: Props) {
               <AppGlyph app={app} size={16} className="ml-3 shrink-0" />
               <span className="ml-2.5 flex-1 truncate text-xs">{app.name}</span>
               <WinButton label="Minimise" onClick={onMinimize}><Minus size={16} strokeWidth={1.5} /></WinButton>
-              <WinButton label={fixed ? "Restore" : "Maximise"} onClick={onToggleMax}>
+              <WinButton label={fixed ? "Restore" : "Maximise"} onClick={onToggleMax} phone={false}>
                 {fixed ? <Copy size={13} strokeWidth={1.5} /> : <Square size={12} strokeWidth={1.5} />}
               </WinButton>
               <WinButton label="Close" onClick={onClose} danger><X size={17} strokeWidth={1.5} /></WinButton>
@@ -209,6 +226,7 @@ export function Window(props: Props) {
           )}
         </div>
         <div
+          ref={body}
           className={`min-h-0 flex-1 overflow-auto ${fixed ? "" : mac ? "rounded-b-xl" : "rounded-b-lg"}`}
           // Right-clicks inside an app belong to that app, not to the desktop behind it.
           onContextMenu={(e) => {
@@ -248,12 +266,12 @@ const RESIZE_HANDLES: { dir: ResizeDir; className: string }[] = [
   { dir: "se", className: "-bottom-1.5 -right-1.5 h-4 w-4 cursor-nwse-resize" },
 ];
 
-function MacButton({ color, label, onClick, glyph }: { color: string; label: string; onClick: () => void; glyph: ReactNode }) {
+function MacButton({ color, label, onClick, glyph, className = "" }: { color: string; label: string; onClick: () => void; glyph: ReactNode; className?: string }) {
   return (
     <button
       aria-label={label}
       onClick={onClick}
-      className="flex h-3.5 w-3.5 items-center justify-center rounded-full text-black/60 ring-1 ring-black/10"
+      className={`flex h-3.5 w-3.5 items-center justify-center rounded-full text-black/60 ring-1 ring-black/10 ${className}`}
       style={{ background: color }}
     >
       <span className="opacity-0 group-hover:opacity-100">{glyph}</span>
@@ -261,12 +279,12 @@ function MacButton({ color, label, onClick, glyph }: { color: string; label: str
   );
 }
 
-function WinButton({ label, onClick, danger, children }: { label: string; onClick: () => void; danger?: boolean; children: ReactNode }) {
+function WinButton({ label, onClick, danger, phone = true, children }: { label: string; onClick: () => void; danger?: boolean; phone?: boolean; children: ReactNode }) {
   return (
     <button
       aria-label={label}
       onClick={onClick}
-      className={`flex h-full w-12 items-center justify-center ${danger ? "hover:bg-red-600 hover:text-white" : "hover:bg-black/10 dark:hover:bg-white/10"}`}
+      className={`flex h-full w-12 items-center justify-center ${phone ? "" : "max-sm:hidden"} ${danger ? "hover:bg-red-600 hover:text-white" : "hover:bg-black/10 dark:hover:bg-white/10"}`}
     >
       {children}
     </button>

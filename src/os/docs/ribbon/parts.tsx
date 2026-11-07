@@ -3,10 +3,19 @@
 // Building blocks shared by the ribbon tabs.
 
 import { Check, ChevronDown, type LucideIcon } from "lucide-react";
-import { useEffect, useRef, useState, type ComponentType, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ComponentType, type CSSProperties, type ReactNode } from "react";
 
 /** A Lucide icon, or a home-made one that takes a size the same way. */
 export type IconType = LucideIcon | ComponentType<{ size?: number }>;
+
+/**
+ * A mouse wheel scrolls a strip that only scrolls sideways (the tabs, or the ribbon in a narrow
+ * window), so its hidden end can be reached without a trackpad.
+ */
+export const wheelSideways = (e: { currentTarget: HTMLElement; deltaX: number; deltaY: number }) => {
+  const el = e.currentTarget;
+  if (el.scrollWidth > el.clientWidth && Math.abs(e.deltaY) > Math.abs(e.deltaX)) el.scrollLeft += e.deltaY;
+};
 
 /** Keeps the cursor (and selection) in the document while clicking the ribbon. */
 export const keepFocus = (e: { preventDefault: () => void }) => e.preventDefault();
@@ -28,14 +37,40 @@ export function Drop({ open, onClose, children, align = "left" }: { open: boolea
       document.removeEventListener("keydown", key);
     };
   }, [open, onClose]);
+  // Placed on the screen (fixed), not inside the ribbon, so a ribbon that scrolls sideways (on a
+  // phone) doesn't cut it off. It stays under its button and inside the screen.
+  const [pos, setPos] = useState<CSSProperties>({ visibility: "hidden" });
+  useLayoutEffect(() => {
+    if (!open) return;
+    const place = () => {
+      const anchor = ref.current?.parentElement?.getBoundingClientRect();
+      const menu = ref.current;
+      if (!anchor || !menu) return;
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      const width = Math.min(menu.offsetWidth, vw - 8);
+      const wanted = align === "left" ? anchor.left : anchor.right - width;
+      const left = Math.max(4, Math.min(wanted, vw - width - 4));
+      const top = anchor.bottom + 4;
+      setPos({ left, top, maxWidth: vw - 8, maxHeight: Math.max(160, vh - top - 8) });
+    };
+    place();
+    window.addEventListener("resize", place);
+    // The ribbon scrolling sideways (or the page scrolling) would leave it behind: close it instead.
+    const scrolled = (e: Event) => !ref.current?.contains(e.target as Node) && onClose();
+    window.addEventListener("scroll", scrolled, true);
+    return () => {
+      window.removeEventListener("resize", place);
+      window.removeEventListener("scroll", scrolled, true);
+    };
+  }, [open, align, onClose]);
   if (!open) return null;
   return (
     <div
       ref={ref}
       // Tall menus scroll instead of running off the bottom of a small window.
-      className={`menu-pop absolute top-full z-30 mt-1 max-h-[calc(100vh-12rem)] w-max overflow-y-auto rounded-lg bg-surface p-1.5 text-slate-800 shadow-xl ring-1 ring-black/10 ${
-        align === "left" ? "left-0" : "right-0"
-      }`}
+      className="menu-pop fixed z-[1000] w-max overflow-auto rounded-lg bg-surface p-1.5 text-slate-800 shadow-xl ring-1 ring-black/10"
+      style={pos}
     >
       {children}
     </div>
@@ -87,7 +122,7 @@ export const Row = ({ children }: { children: ReactNode }) => <div className="fl
 export const Divider = () => <span className="my-1 w-px shrink-0 self-stretch bg-slate-200" />;
 
 const toolClass = (active?: boolean) =>
-  `relative flex h-7 items-center justify-center rounded disabled:opacity-35 ${
+  `relative flex h-7 items-center justify-center rounded pointer-coarse:h-8 disabled:opacity-35 ${
     active ? "bg-blue-100 text-blue-800 ring-1 ring-blue-300" : "hover:bg-slate-200/70"
   }`;
 
@@ -112,7 +147,7 @@ export function Tool(p: ToolProps) {
       disabled={p.disabled}
       onMouseDown={keepFocus}
       onClick={p.onClick}
-      className={`${toolClass(p.active)} w-7`}
+      className={`${toolClass(p.active)} w-7 pointer-coarse:w-8`}
     >
       <p.icon size={16} />
       {p.colour !== undefined && <ColourBar colour={p.colour} />}
@@ -141,7 +176,7 @@ export function Split(p: ToolProps & { menu: (close: () => void) => ReactNode })
         disabled={p.disabled}
         onMouseDown={keepFocus}
         onClick={p.onClick}
-        className={`${toolClass(p.active)} w-7 rounded-r-none`}
+        className={`${toolClass(p.active)} w-7 rounded-r-none pointer-coarse:w-8`}
       >
         <p.icon size={16} />
         {p.colour !== undefined && <ColourBar colour={p.colour} />}
@@ -154,7 +189,7 @@ export function Split(p: ToolProps & { menu: (close: () => void) => ReactNode })
         disabled={p.disabled}
         onMouseDown={keepFocus}
         onClick={() => setOpen((o) => !o)}
-        className={`${toolClass(open)} w-3.5 rounded-l-none`}
+        className={`${toolClass(open)} w-3.5 rounded-l-none pointer-coarse:w-5`}
       >
         <ChevronDown size={11} />
       </button>
@@ -250,7 +285,7 @@ export function MenuItem(p: { label: ReactNode; onClick: () => void; checked?: b
       type="button"
       onMouseDown={keepFocus}
       onClick={p.onClick}
-      className="flex w-full min-w-40 items-center gap-2 rounded px-2 py-1.5 text-left text-sm hover:bg-slate-100"
+      className="flex w-full min-w-40 items-center gap-2 rounded px-2 py-1.5 text-left text-sm hover:bg-slate-100 pointer-coarse:py-2.5"
     >
       <span className="flex w-4 shrink-0 justify-center text-blue-700">{p.checked ? <Check size={14} /> : p.icon && <p.icon size={14} className="text-slate-600" />}</span>
       <span className="flex-1">{p.label}</span>

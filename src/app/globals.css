@@ -11,6 +11,12 @@
    both modes. Things that must stay dark in both (taskbar, Start menu) use zinc instead. */
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* ---- Narrow windows ----
+   A window narrower than 640px (any window on a phone, or a desktop window made small) has
+   data-narrow on its body; `narrow:` styles apps for that room. It goes by the window, not the
+   screen, so it can't use @media, and a CSS container would trap the apps' pop-up menus. */
+@custom-variant narrow (&:where([data-narrow], [data-narrow] *));
+
 @theme {
   --color-surface: #ffffff;
 }

@@ -149,6 +149,8 @@ interface Pane {
 export function Grid(p: Props) {
   const { sheet, engine, zoom: z } = p;
   const scroller = useRef<HTMLDivElement>(null);
+  /** The last press was a finger or pen, not a mouse: a tap, which can't double-click or grab an edge. */
+  const touch = useRef(false);
   const [size, setSize] = useState({ w: 800, h: 400 });
   const [scroll, setScroll] = useState({ x: 0, y: 0 });
   const [grow, setGrow] = useState({ rows: 0, cols: 0 });
@@ -390,6 +392,18 @@ export function Grid(p: Props) {
     }
     if (e.button !== 0) return;
     const pos = cellAt(e.clientX, e.clientY);
+    // On a touch screen, tapping the selected cell again starts typing in it (as in Excel's app),
+    // since a double-tap is taken by the phone.
+    if (touch.current && !p.pointing && !e.shiftKey) {
+      const m = mergeAt(sheet, pos);
+      const at = m ? { r: m.r1, c: m.c1 } : pos;
+      const one = p.sel.ranges.length === 1 && (m ? p.sel.ranges[0].r1 === m.r1 && p.sel.ranges[0].c1 === m.c1 && p.sel.ranges[0].r2 === m.r2 && p.sel.ranges[0].c2 === m.c2 : p.sel.ranges[0].r1 === pos.r && p.sel.ranges[0].c1 === pos.c && p.sel.ranges[0].r2 === pos.r && p.sel.ranges[0].c2 === pos.c);
+      if (one && p.sel.active.r === at.r && p.sel.active.c === at.c) {
+        e.preventDefault();
+        p.onEdit(at);
+        return;
+      }
+    }
     if (p.pointing) {
       e.preventDefault();
       const m = mergeAt(sheet, pos);
@@ -879,6 +893,7 @@ export function Grid(p: Props) {
       aria-rowcount={MAX_ROWS}
       aria-colcount={MAX_COLS}
       onScroll={onScroll}
+      onPointerDownCapture={(e) => (touch.current = e.pointerType !== "mouse")}
       onKeyDown={p.onKeyDown}
       onCopy={p.onCopy}
       onCut={p.onCut}
@@ -906,7 +921,7 @@ export function Grid(p: Props) {
                 className="absolute overflow-hidden"
                 style={{ left: pane.left, top: pane.top, width: pane.width, height: pane.height }}
                 onMouseDown={(e) => {
-                  if (e.button === 0 && nearSelectionEdge(e)) {
+                  if (e.button === 0 && !touch.current && nearSelectionEdge(e)) {
                     e.preventDefault();
                     p.onBeforeSelect();
                     const pos = cellAt(e.clientX, e.clientY);
