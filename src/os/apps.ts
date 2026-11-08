@@ -5,6 +5,7 @@ import {
   Folder,
   Globe,
   Palette,
+  PenLine,
   Presentation,
   Settings,
   Sheet,
@@ -17,6 +18,7 @@ export type AppId =
   | "docs"
   | "sheets"
   | "slides"
+  | "whiteboard"
   | "browser"
   | "files"
   | "assignments"
@@ -47,6 +49,7 @@ export const APPS: AppDef[] = [
   { id: "docs", name: "Docs", kind: "Office", icon: FileText, color: "linear-gradient(135deg,#4f8dfd,#2a5bd7)", blurb: "Write stories, essays and reports.", size: { w: 1180, h: 720 } },
   { id: "sheets", name: "Sheets", kind: "Office", icon: Sheet, color: "linear-gradient(135deg,#34c77b,#16935a)", blurb: "Make tables, do maths and draw charts.", size: { w: 1180, h: 720 } },
   { id: "slides", name: "Slides", kind: "Office", icon: Presentation, color: "linear-gradient(135deg,#ffb03a,#f07b16)", blurb: "Build presentations and slideshows." },
+  { id: "whiteboard", name: "Whiteboard", kind: "Office", icon: PenLine, color: "linear-gradient(135deg,#2dd4bf,#0f766e)", blurb: "Draw, write and explain on a board.", size: { w: 1100, h: 700 } },
   { id: "browser", name: "Browser", kind: "Internet", icon: Globe, color: "linear-gradient(135deg,#38bdf8,#0e7ad1)", blurb: "Browse the web.", size: { w: 960, h: 640 } },
   { id: "files", name: "Files", kind: "System", icon: Folder, image: "/icons/folder.svg", color: "linear-gradient(135deg,#ffd45c,#f2a91c)", blurb: "Browse your folders and files.", size: { w: 940, h: 600 } },
   { id: "assignments", name: "Tasks", kind: "Tools", icon: ClipboardList, color: "linear-gradient(135deg,#a77bff,#7041e0)", blurb: "Keep track of your to-dos." },

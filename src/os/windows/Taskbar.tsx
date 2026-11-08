@@ -11,7 +11,7 @@ import { StartMenu } from "./StartMenu";
 export const TASKBAR_HEIGHT = 48;
 
 /** Always on the taskbar, in this order (like pinned apps in Windows 11). */
-const PINNED: AppId[] = ["files", "browser", "docs", "sheets", "slides", "assignments", "settings"];
+const PINNED: AppId[] = ["files", "browser", "docs", "sheets", "slides", "whiteboard", "assignments", "settings"];
 
 interface Props {
   apps: AppDef[];

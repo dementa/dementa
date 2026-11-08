@@ -31,6 +31,7 @@ import { ContextMenu, menuAt, type MenuEntry, type OpenMenu } from "./ContextMen
 import { DEFAULT_DESKTOP_VIEW, DesktopIcons, resetDesktopLayout, type DesktopView, type IconSort } from "./Desktop";
 import { DocsApp, type DocsRequest } from "./docs/DocsApp";
 import { SheetsApp, type SheetsRequest } from "./sheets/SheetsApp";
+import { WhiteboardApp, type WhiteboardRequest } from "./whiteboard/WhiteboardApp";
 import { PropertiesDialog, type PropertiesInfo } from "./PropertiesDialog";
 import { FilesApp, type FilesRequest } from "./FilesApp";
 import { SettingsApp } from "./SettingsApp";
@@ -104,6 +105,7 @@ export function DementaOS() {
   const [docsRequest, setDocsRequest] = useState<DocsRequest | null>(null);
   /** Set when Files asks Sheets to open a workbook. */
   const [sheetsRequest, setSheetsRequest] = useState<SheetsRequest | null>(null);
+  const [boardRequest, setBoardRequest] = useState<WhiteboardRequest | null>(null);
   const [properties, setProperties] = useState<PropertiesInfo | null>(null);
   const closeProperties = useCallback(() => setProperties(null), []);
 
@@ -314,6 +316,11 @@ export function DementaOS() {
             <FilesApp
               request={filesRequest}
               onOpenDocument={(path) => {
+                if (/\.board$/i.test(path)) {
+                  setBoardRequest({ path, nonce: Date.now() });
+                  open("whiteboard");
+                  return;
+                }
                 if (/\.(xlsx|xlsm|csv)$/i.test(path)) {
                   setSheetsRequest({ path, nonce: Date.now() });
                   open("sheets");
@@ -327,6 +334,8 @@ export function DementaOS() {
             <DocsApp request={docsRequest} />
           ) : win.appId === "sheets" ? (
             <SheetsApp request={sheetsRequest} />
+          ) : win.appId === "whiteboard" ? (
+            <WhiteboardApp request={boardRequest} />
           ) : win.appId === "terminal" ? (
             <TerminalApp account={account} />
           ) : win.appId === "browser" ? (

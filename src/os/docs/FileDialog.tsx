@@ -21,9 +21,11 @@ interface Props {
   onPick: (path: string) => void;
   /** Open only: a document chosen from this computer instead. */
   onComputerFile?: (file: File) => void;
+  /** For other apps (the Whiteboard): which files they open and save, instead of Docs' own. */
+  files?: { openable: RegExp; saved: RegExp; extension: string; computerAccept: string };
 }
 
-export function FileDialog({ mode, folder, name = "", onCancel, onPick, onComputerFile }: Props) {
+export function FileDialog({ mode, folder, name = "", onCancel, onPick, onComputerFile, files }: Props) {
   const title = mode === "open" ? "Open" : "Save as";
   return (
     <div className="absolute inset-0 z-20 flex items-center justify-center bg-black/30 p-4">
@@ -44,11 +46,11 @@ export function FileDialog({ mode, folder, name = "", onCancel, onPick, onComput
               mode,
               folder,
               name,
-              accept: mode === "open" ? OPENABLE : DOCS_FILE,
-              extension: ".docx",
+              accept: mode === "open" ? (files?.openable ?? OPENABLE) : (files?.saved ?? DOCS_FILE),
+              extension: files?.extension ?? ".docx",
               onPick,
               onCancel,
-              fromComputer: onComputerFile && { accept: ".docx,.html,.htm,.txt", onFile: onComputerFile },
+              fromComputer: onComputerFile && { accept: files?.computerAccept ?? ".docx,.html,.htm,.txt", onFile: onComputerFile },
             }}
           />
         </div>
