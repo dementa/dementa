@@ -12,6 +12,8 @@ import { appOrigins, authFor } from "./auth.ts";
 import { scopedBucket, type Bucket, type Env } from "./types.ts";
 
 const MAX_FILE_BYTES = 50 * 1024 * 1024;
+/** A picture of handwriting sent for reading: plenty for a page of writing. */
+const MAX_RECOGNIZE_BYTES = 4 * 1024 * 1024;
 const ROOT = "files/";
 
 /** Created automatically, and can't be renamed, moved or deleted. */
@@ -191,6 +193,9 @@ async function route(request: Request, env: Env): Promise<Response> {
   if (!session) throw new HttpError(401, "Please sign in to use your files.");
   const bucket = scopedBucket(env.FILES, `users/${session.user.id}/`);
 
+  // Read handwriting (the Whiteboard's "Convert to text"): POST /api/recognize {"image": "data:image/png;base64,…"}
+  if (method === "POST" && pathname === "/api/recognize") return json(await recognize(request, env));
+
   // List a folder: GET /api/list?path=Documents/Homework
   if (method === "GET" && pathname === "/api/list") {
     return json(await listFolder(bucket, cleanPath(url.searchParams.get("path") ?? "", { allowRoot: true })));
@@ -304,6 +309,63 @@ async function route(request: Request, env: Env): Promise<Response> {
   }
 
   throw new HttpError(404, "Not found.");
+}
+
+const RECOGNIZE_PROMPT =
+  "This picture is handwriting from a whiteboard, often written in the air with a finger, so letters " +
+  "can be shaky or joined. Write out exactly what it says, keeping its line breaks and its language. " +
+  "Write maths as plain text (x^2, sqrt(2), 3/4). Reply with the text only: no quotes, notes or " +
+  "explanation. If there is no readable writing, reply with nothing.";
+
+/** Sends a picture of handwriting to OpenAI and returns what it says. */
+async function recognize(request: Request, env: Env): Promise<{ text: string }> {
+  if (!env.OPENAI_API_KEY) throw new HttpError(503, "Handwriting recognition isn't set up on this cloud yet.");
+  if (Number(request.headers.get("Content-Length") ?? 0) > MAX_RECOGNIZE_BYTES) throw new HttpError(413, "That writing is too big to read at once.");
+  const body = (await request.json().catch(() => ({}))) as { image?: unknown };
+  const image = body.image;
+  if (typeof image !== "string" || !/^data:image\/(png|jpeg|webp);base64,/.test(image)) throw new HttpError(400, "Send a picture of the writing.");
+  if (image.length > MAX_RECOGNIZE_BYTES) throw new HttpError(413, "That writing is too big to read at once.");
+
+  let response: Response;
+  try {
+    response = await fetch("https://api.openai.com/v1/responses", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${env.OPENAI_API_KEY}` },
+      body: JSON.stringify({
+        model: env.OPENAI_MODEL || "gpt-5-mini",
+        input: [
+          {
+            role: "user",
+            content: [
+              { type: "input_text", text: RECOGNIZE_PROMPT },
+              { type: "input_image", image_url: image, detail: "high" },
+            ],
+          },
+        ],
+        // A gpt-5 model thinks before answering; reading writing needs very little of that.
+        ...(/^gpt-5/.test(env.OPENAI_MODEL || "gpt-5-mini") ? { reasoning: { effort: "minimal" } } : {}),
+        store: false,
+      }),
+    });
+  } catch {
+    throw new HttpError(502, "Couldn't reach the handwriting reader. Please try again.");
+  }
+  if (!response.ok) {
+    const detail = await response.text().catch(() => "");
+    console.error("OpenAI", response.status, detail);
+    if (response.status === 401) throw new HttpError(502, "The handwriting reader's OpenAI key isn't valid.");
+    if (/insufficient_quota|credit_balance/.test(detail)) throw new HttpError(502, "The handwriting reader's OpenAI account has run out of credit.");
+    throw new HttpError(502, response.status === 429 ? "The handwriting reader is busy. Try again in a moment." : "The handwriting reader couldn't read that. Please try again.");
+  }
+  const data = (await response.json()) as { output?: { type?: string; content?: { type?: string; text?: string }[] }[] };
+  const text = (data.output ?? [])
+    .filter((o) => o.type === "message")
+    .flatMap((o) => o.content ?? [])
+    .filter((c) => c.type === "output_text")
+    .map((c) => c.text ?? "")
+    .join("")
+    .trim();
+  return { text };
 }
 
 async function respond(request: Request, env: Env): Promise<Response> {

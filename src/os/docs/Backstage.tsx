@@ -2,7 +2,7 @@
 
 // The File screen (Word calls it "backstage"): document info, New, Open, Save and Save as.
 
-import { ArrowLeft, FilePlus, FolderOpen, Info, Save, SaveAll, type LucideIcon } from "lucide-react";
+import { ArrowLeft, Download, FilePlus, FolderOpen, Info, Save, SaveAll, type LucideIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { PageLayout } from "./layout";
 import { describeLayout } from "./ribbon/LayoutTab";
@@ -22,6 +22,8 @@ interface Props {
   onOpen: () => void;
   onSave: () => void;
   onSaveAs: () => void;
+  /** Saves a Word copy (.docx) on this computer. */
+  onDownload: () => void;
 }
 
 export function Backstage(p: Props) {
@@ -57,6 +59,7 @@ export function Backstage(p: Props) {
         <span className="mx-5 my-2 h-px bg-white/25" />
         {item(Save, "Save", p.onSave)}
         {item(SaveAll, "Save as", p.onSaveAs)}
+        {item(Download, "Download (.docx)", p.onDownload)}
       </nav>
 
       <main className="min-w-0 flex-1 overflow-y-auto px-10 py-8">

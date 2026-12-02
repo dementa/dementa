@@ -18,6 +18,7 @@
     "cloud:check-keys": "node --env-file-if-exists=.env.local scripts/check-cloudflare.mjs"
   },
   "dependencies": {
+    "@mediapipe/tasks-vision": "^0.10.21",
     "@tiptap/core": "^2.27.3",
     "@tiptap/extension-bullet-list": "^2.27.3",
     "@tiptap/extension-character-count": "^2.27.3",

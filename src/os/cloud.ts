@@ -95,6 +95,29 @@ export const cloud = {
 
   deleteFolder: (path: string) => call<{ ok: true }>(`/api/folders/${encodePath(path)}`, { method: "DELETE" }),
 
+  /** Reads the handwriting in a picture (a data: URL) and returns it as text. */
+  recognize: (image: string) =>
+    call<{ text: string }>("/api/recognize", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ image }),
+    }),
+
+  /** Fetches a file's contents, e.g. to save it on this computer. */
+  download: async (path: string): Promise<Blob> => {
+    let response: Response;
+    try {
+      response = await fetch(`${API_URL}/api/files/${encodePath(path)}`);
+    } catch {
+      throw new CloudError(0, "Can't reach the Dementa cloud. Check the internet connection.");
+    }
+    if (!response.ok) {
+      const data = await response.json().catch(() => ({}));
+      throw new CloudError(response.status, data.error ?? "The file couldn't be downloaded. Please try again.");
+    }
+    return response.blob();
+  },
+
   /** Direct address of a file, for previews, thumbnails and downloads. */
   fileUrl: (path: string, download = false) => `${API_URL}/api/files/${encodePath(path)}${download ? "?download" : ""}`,
 };

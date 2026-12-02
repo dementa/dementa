@@ -49,6 +49,10 @@ export interface Env {
   BETTER_AUTH_URL?: string;
   /** Comma-separated addresses Dementa OS runs at; defaults to this computer and the desktop app. */
   APP_ORIGINS?: string;
+  /** Reads handwriting for the Whiteboard (wrangler secret put OPENAI_API_KEY). Without it, recognition is off. */
+  OPENAI_API_KEY?: string;
+  /** Which OpenAI model reads handwriting; defaults to gpt-5-mini. */
+  OPENAI_MODEL?: string;
 }
 
 /** A bucket that only sees one account's part of the real one: keys are kept under `prefix`. */

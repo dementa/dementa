@@ -24,6 +24,8 @@ import { useCallback, useEffect, useReducer, useState, type MouseEvent } from "r
 import { APPS, getApp, READY_APPS, WALLPAPERS, type AppDef, type AppId, type OSStyle, type PowerAction, type Theme, type WallpaperId } from "./apps";
 import { ComingSoon } from "./AppContent";
 import { signOut, type Account } from "./account";
+import { AnnouncementPopup } from "./AnnouncementPopup";
+import { markAnnouncementSeen, nextAnnouncement, type Announcement } from "./announcements";
 import { BootScreen } from "./BootScreen";
 import { BrowserApp } from "./browser/BrowserApp";
 import { AppTile } from "./common";
@@ -108,6 +110,14 @@ export function DementaOS() {
   const [boardRequest, setBoardRequest] = useState<WhiteboardRequest | null>(null);
   const [properties, setProperties] = useState<PropertiesInfo | null>(null);
   const closeProperties = useCallback(() => setProperties(null), []);
+  /** Something new we're telling people about; pops up shortly after reaching the desktop. */
+  const [announcement, setAnnouncement] = useState<Announcement | null>(null);
+  const closeAnnouncement = useCallback(() => {
+    setAnnouncement((a) => {
+      if (a) markAnnouncementSeen(a.id);
+      return null;
+    });
+  }, []);
 
   useEffect(() => {
     setPrefs(loadPrefs());
@@ -137,6 +147,14 @@ export function DementaOS() {
     setPhase("off");
   }, []);
   const finishRestart = useCallback(() => setPhase("booting"), []);
+
+  // Give the desktop a moment to appear before anything pops up over it.
+  const signedIn = account !== null;
+  useEffect(() => {
+    if (phase !== "desktop") return setAnnouncement(null);
+    const id = setTimeout(() => setAnnouncement(nextAnnouncement(signedIn)), 900);
+    return () => clearTimeout(id);
+  }, [phase, signedIn]);
 
   // Wait for saved prefs so the boot screen matches the chosen style.
   if (!prefs) return <div className="fixed inset-0 bg-black" />;
@@ -384,6 +402,7 @@ export function DementaOS() {
 
       {menu && <ContextMenu menu={menu} onClose={closeMenu} />}
       {properties && <PropertiesDialog info={properties} onClose={closeProperties} />}
+      {announcement && <AnnouncementPopup announcement={announcement} onClose={closeAnnouncement} onOpenApp={open} />}
     </main>
   );
 }

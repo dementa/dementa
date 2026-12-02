@@ -6,6 +6,7 @@
 
 import {
   ArrowUpRight,
+  Camera,
   Circle,
   CircleDot,
   Copy,
@@ -28,11 +29,14 @@ import {
   Redo2,
   Save,
   Scan,
+  ScanText,
   Slash,
+  Spline,
   Square,
   Trash2,
   Type,
   Undo2,
+  X,
   type LucideIcon,
 } from "lucide-react";
 import {
@@ -46,11 +50,13 @@ import {
   type KeyboardEvent,
   type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
+  type RefObject,
 } from "react";
 import { cloud, CloudError, parentPath } from "../cloud";
 import { ContextMenu, menuAt, type MenuEntry, type OpenMenu } from "../ContextMenu";
 import { MenuButton, MenuItem } from "../docs/ribbon/parts";
 import { FileDialog } from "../docs/FileDialog";
+import { useAirPen, type AirHand, type AirStatus } from "./airPen";
 import { applyView, drawBackground, drawItem, drawPageFitted, inkOn, pageToPng, type View } from "./draw";
 import {
   BACKGROUNDS,
@@ -78,6 +84,7 @@ import {
   type Item,
   type Page,
   type ShapeKind,
+  type Stroke,
 } from "./model";
 
 /** Ask the Whiteboard to open a board from Dementa Cloud. Change `nonce` to ask again. */
@@ -119,6 +126,50 @@ const HIGHLIGHTS = [
 const PEN_SIZES = [2, 4, 8, 14];
 const TEXT_SIZES = [20, 32, 48, 72];
 const SIZE_NAMES = ["Fine", "Medium", "Thick", "Extra thick"];
+
+/** How much the pen evens out a shaky hand: each new point moves only part of the way toward
+ *  where the pointer is, so wobbles are ironed out (more smoothing trails a little further behind). */
+const SMOOTHING = [
+  { name: "Off", follow: 1 },
+  { name: "Low", follow: 0.6 },
+  { name: "Medium", follow: 0.35 },
+  { name: "High", follow: 0.18 },
+] as const;
+const SMOOTHING_KEY = "dementa.whiteboard.smoothing";
+
+function readSmoothing(): number {
+  try {
+    const saved = localStorage.getItem(SMOOTHING_KEY);
+    const level = saved === null ? NaN : Number(saved);
+    return Number.isInteger(level) && level >= 0 && level < SMOOTHING.length ? level : 1;
+  } catch {
+    return 1;
+  }
+}
+
+/**
+ * Adds the point the pointer is at to a line being drawn, smoothed by `follow` (1 = exactly where
+ * the pointer is). Points closer than `minGap` to the last one are skipped.
+ */
+function followPoint(points: InkPoint[], to: InkPoint, follow: number, minGap: number) {
+  const last = points[points.length - 1];
+  const x = last[0] + (to[0] - last[0]) * follow,
+    y = last[1] + (to[1] - last[1]) * follow;
+  if (Math.hypot(x - last[0], y - last[1]) < minGap) return;
+  points.push([x, y, to[2]]);
+}
+
+/** When the pen lifts, the smoothed line catches up with where the pointer stopped, on a curve. */
+function catchUp(points: InkPoint[], to: InkPoint | null, follow: number, minGap: number) {
+  if (!to || follow >= 1) return;
+  for (let i = 0; i < 40; i++) {
+    const last = points[points.length - 1];
+    if (Math.hypot(to[0] - last[0], to[1] - last[1]) < minGap * 2) break;
+    followPoint(points, to, Math.max(follow, 0.3), minGap);
+  }
+  const last = points[points.length - 1];
+  if (Math.hypot(to[0] - last[0], to[1] - last[1]) >= minGap) points.push(to);
+}
 
 const MIN_ZOOM = 0.1;
 const MAX_ZOOM = 8;
@@ -204,6 +255,17 @@ export function WhiteboardApp({ request }: { request?: WhiteboardRequest | null 
   const [ink, setInk] = useState(INKS[0].value);
   const [highlight, setHighlight] = useState(HIGHLIGHTS[0].value);
   const [sizeIndex, setSizeIndex] = useState(1);
+  const [smoothing, setSmoothingState] = useState(readSmoothing);
+  const setSmoothing = (level: number) => {
+    setSmoothingState(level);
+    try {
+      localStorage.setItem(SMOOTHING_KEY, String(level));
+    } catch {
+      // Not remembered next time; it still works now.
+    }
+  };
+  /** Where the pointer really is while drawing, ahead of the smoothed line. */
+  const rawPen = useRef<InkPoint | null>(null);
   const [view, setView] = useState<View>({ x: 0, y: 0, z: 1 });
   const [selected, setSelected] = useState<string[]>([]);
   const [editing, setEditing] = useState<TextEdit | null>(null);
@@ -213,6 +275,18 @@ export function WhiteboardApp({ request }: { request?: WhiteboardRequest | null 
   const [covering, setCovering] = useState(false);
 
   const page = board.pages[pageIndex] ?? board.pages[0];
+  // Air pen: writing with a hand in front of the camera (see airPen.ts).
+  const [airOn, setAirOn] = useState(false);
+  const airVideo = useRef<HTMLVideoElement>(null);
+  const airBones = useRef<HTMLCanvasElement>(null);
+  /** Where the hand points, in screen pixels over the board, and whether it's writing. */
+  const airCursor = useRef<{ x: number; y: number; down: boolean } | null>(null);
+  /** The line the hand is writing now; kept apart from the mouse's, so both can draw at once. */
+  const airLive = useRef<Stroke | null>(null);
+  /** Lines written with the air pen and not yet turned into text, for "Convert writing". */
+  const [airStrokes, setAirStrokes] = useState<string[]>([]);
+  const [converting, setConverting] = useState(false);
+
   const undoStack = useRef<Board[]>([]);
   const redoStack = useRef<Board[]>([]);
   const clip = useRef<Item[]>([]);
@@ -271,6 +345,7 @@ export function WhiteboardApp({ request }: { request?: WhiteboardRequest | null 
       } else drawItem(ctx, shown, page.background, requestDraw);
     }
     if (live.current) drawItem(ctx, live.current, page.background);
+    if (airLive.current) drawItem(ctx, airLive.current, page.background);
 
     // Selection: a dashed box around each chosen item.
     const px = 1 / view.z;
@@ -316,6 +391,21 @@ export function WhiteboardApp({ request }: { request?: WhiteboardRequest | null 
       ctx.fill();
       ctx.restore();
       requestDraw();
+    }
+
+    // The air pen's cursor: a ring while the hand hovers, a filled dot while it writes.
+    const hand = airCursor.current;
+    if (hand) {
+      ctx.save();
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = hand.down ? "#0d9488" : isDark(page.background) ? "#e2e8f0" : "#475569";
+      ctx.fillStyle = "rgba(20,184,166,0.4)";
+      ctx.beginPath();
+      ctx.arc(hand.x, hand.y, hand.down ? 6 : 10, 0, Math.PI * 2);
+      if (hand.down) ctx.fill();
+      ctx.stroke();
+      ctx.restore();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- requestDraw only schedules this
   }, []);
@@ -504,6 +594,7 @@ export function WhiteboardApp({ request }: { request?: WhiteboardRequest | null 
         color,
         size: penSize,
       };
+      rawPen.current = [at.x, at.y, pressure];
       gesture.current = { kind: "draw" };
     } else if (t === "eraser") {
       erasing.current = new Set();
@@ -615,11 +706,12 @@ export function WhiteboardApp({ request }: { request?: WhiteboardRequest | null 
     if (g.kind === "draw" && live.current?.type === "stroke") {
       const pts = live.current.points;
       const minGap = 0.75 / viewRef.current.z;
+      const follow = SMOOTHING[smoothing].follow;
       for (const s of samples) {
         const at = toBoard(s.clientX, s.clientY);
-        const last = pts[pts.length - 1];
-        if (Math.hypot(at.x - last[0], at.y - last[1]) < minGap) continue;
-        pts.push([at.x, at.y, s.pointerType === "pen" ? s.pressure || 0.5 : 0.5] as InkPoint);
+        const to: InkPoint = [at.x, at.y, s.pointerType === "pen" ? s.pressure || 0.5 : 0.5];
+        rawPen.current = to;
+        followPoint(pts, to, follow, minGap);
       }
     } else if (g.kind === "erase") {
       for (const s of samples) {
@@ -683,6 +775,8 @@ export function WhiteboardApp({ request }: { request?: WhiteboardRequest | null 
     if (g.kind === "draw" && live.current) {
       const stroke = live.current;
       live.current = null;
+      if (stroke.type === "stroke") catchUp(stroke.points, rawPen.current, SMOOTHING[smoothing].follow, 0.75 / viewRef.current.z);
+      rawPen.current = null;
       changeItems((items) => [...items, stroke]);
     } else if (g.kind === "erase") {
       const gone = erasing.current;
@@ -939,6 +1033,107 @@ export function WhiteboardApp({ request }: { request?: WhiteboardRequest | null 
     },
   ];
 
+  // ---- Air pen and reading handwriting ----
+
+  const airStatus = useAirPen(airOn, airVideo, onAirHand, airBones);
+
+  function onAirHand(hand: AirHand | null) {
+    if (!hand) {
+      airCursor.current = null;
+      endAirStroke();
+      requestDraw();
+      return;
+    }
+    const { w, h } = size.current;
+    const sx = hand.x * w,
+      sy = hand.y * h;
+    airCursor.current = { x: sx, y: sy, down: hand.pinched };
+    const v = viewRef.current;
+    const at: InkPoint = [sx / v.z + v.x, sy / v.z + v.y, 0.5];
+    const stroke = airLive.current;
+    if (!hand.pinched) endAirStroke();
+    else if (!stroke) {
+      const pen = tool === "highlighter" ? "highlighter" : "pen";
+      airLive.current = {
+        type: "stroke",
+        id: newId(),
+        pen,
+        points: [at],
+        color: pen === "highlighter" ? highlight : ink,
+        size: penSize,
+      };
+    } else {
+      // Skip points closer than a pixel or so: the hand is never perfectly still.
+      followPoint(stroke.points, at, SMOOTHING[smoothing].follow, 1.5 / v.z);
+    }
+    requestDraw();
+  }
+
+  function endAirStroke() {
+    const stroke = airLive.current;
+    if (!stroke) return;
+    airLive.current = null;
+    changeItems((items) => [...items, stroke]);
+    if (stroke.pen === "pen") setAirStrokes((s) => [...s, stroke.id]);
+  }
+
+  /** Reads the handwriting in some pen lines and puts typed text in their place. */
+  async function convertToText(ids: string[]) {
+    const pageId = scene.current.page.id;
+    const wanted = new Set(ids);
+    const strokes = scene.current.page.items.filter((i): i is Stroke => i.type === "stroke" && i.pen === "pen" && wanted.has(i.id));
+    if (!strokes.length || converting) return;
+    setConverting(true);
+    try {
+      // Plain black ink on white paper is what reads best.
+      const picture = await pageToPng({
+        id: pageId,
+        background: "plain",
+        items: strokes.map((s) => ({ ...s, color: "#000000", size: Math.max(s.size, 3) })),
+      });
+      const { text } = await cloud.recognize(await dataUrlOf(picture));
+      if (!text) {
+        setStatus({ text: "No writing could be read there.", error: true });
+        return;
+      }
+      const box = pageBounds(strokes)!;
+      const lines = text.split("\n").length;
+      const fontSize = Math.round(Math.max(14, Math.min(200, box.h / lines / TEXT_LINE)));
+      const measured = measureText(text, fontSize);
+      const counts = new Map<string, number>();
+      for (const s of strokes) counts.set(s.color, (counts.get(s.color) ?? 0) + 1);
+      const color = [...counts].sort((a, b) => b[1] - a[1])[0][0];
+      const typed: Item = {
+        type: "text",
+        id: newId(),
+        x: box.x,
+        y: box.y + Math.max(0, (box.h - measured.h) / 2),
+        text,
+        color,
+        size: fontSize,
+        ...measured,
+      };
+      // The writing may have been erased, or the page deleted, while it was being read.
+      const gone = new Set(strokes.map((s) => s.id));
+      const b = boardRef.current;
+      const target = b.pages.find((p) => p.id === pageId);
+      const first = target?.items.findIndex((i) => gone.has(i.id)) ?? -1;
+      if (!target || first < 0) return;
+      const rest = target.items.filter((i) => !gone.has(i.id));
+      rest.splice(Math.min(first, rest.length), 0, typed);
+      commit({ pages: b.pages.map((p) => (p.id === pageId ? { ...p, items: rest } : p)) });
+      setAirStrokes((s) => s.filter((id) => !gone.has(id)));
+      setSelected((s) => (s.some((id) => gone.has(id)) ? [typed.id] : s));
+      setStatus({ text: "Converted to text" });
+    } catch (err) {
+      setStatus({ text: errorText(err), error: true });
+    } finally {
+      setConverting(false);
+    }
+  }
+
+  const hasPenStrokes = (ids: string[]) => page.items.some((i) => i.type === "stroke" && i.pen === "pen" && ids.includes(i.id));
+
   // ---- Right-click on the board ----
 
   function onContextMenu(e: ReactMouseEvent<HTMLCanvasElement>) {
@@ -959,6 +1154,16 @@ export function WhiteboardApp({ request }: { request?: WhiteboardRequest | null 
                   label: "Edit text",
                   icon: Type,
                   onSelect: () => editText(hit),
+                },
+                "divider" as const,
+              ]
+            : []),
+          ...(hasPenStrokes(chosen)
+            ? [
+                {
+                  label: "Convert handwriting to text",
+                  icon: ScanText,
+                  onSelect: () => convertToText(chosen),
                 },
                 "divider" as const,
               ]
@@ -1385,17 +1590,29 @@ export function WhiteboardApp({ request }: { request?: WhiteboardRequest | null 
                   )}
                 </button>
               ))}
+              {(tool === "pen" || tool === "highlighter") && (
+                <MenuButton
+                  icon={Spline}
+                  label="Smoothing"
+                  title={`Smoothing: ${SMOOTHING[smoothing].name}`}
+                  menu={(close) =>
+                    SMOOTHING.map((s, i) => <MenuItem key={s.name} label={s.name} checked={smoothing === i} onClick={() => (close(), setSmoothing(i))} />)
+                  }
+                />
+              )}
               <Sep />
             </div>
           )}
           {tool === "select" && selected.length > 0 && (
             <div className="flex shrink-0 items-center gap-0.5">
+              {hasPenStrokes(selected) && <ToolButton icon={converting ? Loader2 : ScanText} label="Convert handwriting to text" onClick={() => convertToText(selected)} disabled={converting} />}
               <ToolButton icon={Copy} label="Duplicate (Ctrl+D)" onClick={() => pasteItems(chosenItems())} />
               <ToolButton icon={Trash2} label="Delete (Del)" onClick={deleteSelected} />
               <Sep />
             </div>
           )}
           <ToolButton icon={ImagePlus} label="Insert a picture" onClick={() => fileInput.current?.click()} />
+          <ToolButton icon={Camera} label="Air pen: write with your hand in front of the camera" active={airOn} onClick={() => setAirOn((on) => !on)} />
           <MenuButton
             icon={LayoutGrid}
             label="Background"
@@ -1452,6 +1669,17 @@ export function WhiteboardApp({ request }: { request?: WhiteboardRequest | null 
               editingRef.current = null;
               setEditing(null);
             }}
+          />
+        )}
+        {airOn && (
+          <AirPenPanel
+            video={airVideo}
+            bones={airBones}
+            status={airStatus}
+            message={converting ? { text: "Reading your writing…" } : status?.error ? { text: status.text, error: true } : null}
+            canConvert={airStrokes.length > 0 && !converting}
+            onConvert={() => convertToText(airStrokes)}
+            onClose={() => setAirOn(false)}
           />
         )}
         {page.items.length === 0 && !editing && (
@@ -1713,3 +1941,64 @@ function TopButton({ icon: Icon, label, onClick, disabled }: { icon: LucideIcon;
 }
 
 const Sep = () => <span className="mx-0.5 h-6 w-px shrink-0 bg-slate-200" />;
+
+function dataUrlOf(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result as string);
+    reader.onerror = () => reject(new Error("The writing couldn't be prepared for reading."));
+    reader.readAsDataURL(blob);
+  });
+}
+
+const AIR_HINTS: Record<Exclude<AirStatus, { error: string }>, string> = {
+  starting: "Starting the camera…",
+  "no-hand": "Hold one hand up in front of the camera.",
+  ready: "Pinch thumb and index finger together to write; open them to lift the pen.",
+};
+
+/** The camera's view in a corner of the board, with the tracked hand drawn over it. */
+function AirPenPanel({
+  video,
+  bones,
+  status,
+  message,
+  canConvert,
+  onConvert,
+  onClose,
+}: {
+  video: RefObject<HTMLVideoElement | null>;
+  bones: RefObject<HTMLCanvasElement | null>;
+  status: AirStatus;
+  message: { text: string; error?: boolean } | null;
+  canConvert: boolean;
+  onConvert: () => void;
+  onClose: () => void;
+}) {
+  const error = typeof status === "object" ? status.error : null;
+  return (
+    <div className="absolute bottom-2 right-2 z-10 w-60 overflow-hidden rounded-lg border border-slate-300 bg-white text-slate-700 shadow-lg max-sm:w-44">
+      {/* Mirrored, so the hand on screen moves the same way as the real one. */}
+      <div className="relative aspect-[4/3] -scale-x-100 bg-slate-900">
+        <video ref={video} muted playsInline aria-label="Camera view for the air pen" className="absolute inset-0 h-full w-full object-fill" />
+        <canvas ref={bones} aria-hidden className="absolute inset-0 h-full w-full" />
+      </div>
+      <p role="status" className={`px-2 py-1.5 text-xs leading-snug ${error || message?.error ? "text-red-700" : "text-slate-600"}`}>
+        {error ?? message?.text ?? AIR_HINTS[status as Exclude<AirStatus, { error: string }>]}
+      </p>
+      <div className="flex items-center gap-1 border-t border-slate-200 p-1">
+        <button
+          type="button"
+          onClick={onConvert}
+          disabled={!canConvert}
+          title="Turn what you wrote with the air pen into typed text"
+          className="flex h-8 items-center gap-1.5 rounded px-2 text-[13px] hover:bg-slate-100 disabled:opacity-40 disabled:hover:bg-transparent pointer-coarse:h-9"
+        >
+          <ScanText size={15} /> Convert writing
+        </button>
+        <span className="flex-1" />
+        <ToolButton icon={X} label="Turn off the air pen" onClick={onClose} />
+      </div>
+    </div>
+  );
+}

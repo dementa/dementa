@@ -107,8 +107,9 @@ function guardDementa(contents) {
     webPreferences.sandbox = true;
     if (!isAllowed(params.src)) event.preventDefault();
   });
+  // Files Dementa OS hands over to save on the computer (blob: links of its own) may download.
   contents.on("will-navigate", (event) => {
-    if (!event.url.startsWith(APP_ORIGIN)) event.preventDefault();
+    if (!event.url.startsWith(APP_ORIGIN) && !event.url.startsWith(`blob:${APP_ORIGIN}/`)) event.preventDefault();
   });
   contents.setWindowOpenHandler(() => ({ action: "deny" }));
   watchExitShortcut(contents);

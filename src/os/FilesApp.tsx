@@ -50,6 +50,7 @@ import {
 } from "./cloud";
 import { ContextMenu, menuAt, type MenuEntry, type OpenMenu } from "./ContextMenu";
 import { PropertiesDialog, type PropertiesInfo } from "./PropertiesDialog";
+import { saveToComputer } from "./saveToComputer";
 
 /** Where the window is looking: a folder path ("" is the top level) or the Recents view. */
 type Location = { kind: "folder"; path: string } | { kind: "recents" };
@@ -351,12 +352,16 @@ export function FilesApp({
     setSelected(null);
   }
 
-  function download(item: Item) {
-    if (item.kind !== "file") return;
-    const a = document.createElement("a");
-    a.href = cloud.fileUrl(item.path, true);
-    a.download = item.name;
-    a.click();
+  async function download(item: { kind?: string; path: string; name: string }) {
+    if (item.kind === "folder") return;
+    setBusy("Downloading…");
+    setError("");
+    try {
+      saveToComputer(await cloud.download(item.path), item.name);
+    } catch (err) {
+      setError(errorText(err));
+    }
+    setBusy(null);
   }
 
   // ---- Keyboard ----
@@ -590,13 +595,13 @@ export function FilesApp({
             </>
           )}
           {preview && (
-            <a
-              href={cloud.fileUrl(preview.path, true)}
-              download={preview.name}
+            <button
+              type="button"
+              onClick={() => download(preview)}
               className="flex items-center gap-1.5 rounded-md px-2 py-1 text-sm hover:bg-slate-100"
             >
               <Download size={16} /> Download
-            </a>
+            </button>
           )}
           <input
             ref={uploadInput}
@@ -619,7 +624,7 @@ export function FilesApp({
         {/* Content */}
         {preview ? (
           <div className="flex min-h-0 flex-1 items-center justify-center overflow-auto bg-slate-50 p-4">
-            <Preview file={preview} />
+            <Preview file={preview} onDownload={() => download(preview)} />
           </div>
         ) : (
           <div
@@ -998,7 +1003,7 @@ export function DocumentIcon({ name, type, size }: { name: string; type: string;
   );
 }
 
-function Preview({ file }: { file: CloudFile }) {
+function Preview({ file, onDownload }: { file: CloudFile; onDownload: () => void }) {
   const url = cloud.fileUrl(file.path);
   const [text, setText] = useState<string | null>(null);
   const isText = file.type.startsWith("text/") || file.type === "application/json";
@@ -1023,9 +1028,9 @@ function Preview({ file }: { file: CloudFile }) {
     <div className="flex flex-col items-center gap-3 text-center text-slate-600">
       <DocumentIcon name={file.name} type={file.type} size={96} />
       <p>This kind of file can&apos;t be shown here yet.</p>
-      <a href={cloud.fileUrl(file.path, true)} download={file.name} className="rounded-lg bg-blue-600 px-4 py-1.5 text-sm text-white hover:bg-blue-700">
+      <button type="button" onClick={onDownload} className="rounded-lg bg-blue-600 px-4 py-1.5 text-sm text-white hover:bg-blue-700">
         Download
-      </a>
+      </button>
     </div>
   );
 }

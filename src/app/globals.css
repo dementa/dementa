@@ -970,3 +970,115 @@ body {
 .docs-page .docs-grammar-error {
   text-decoration-color: #16a34a;
 }
+
+/* ---- Announcement pop-up (AnnouncementPopup.tsx) ----
+   --accent is the announcement's colour; tints are mixed from it so any colour works in light
+   and dark mode. */
+.announce-backdrop {
+  animation: boot-fade 0.25s ease-out both;
+}
+
+.announce-pop {
+  animation: announce-pop 0.45s cubic-bezier(0.34, 1.45, 0.64, 1) both;
+}
+
+@keyframes announce-pop {
+  from {
+    opacity: 0;
+    transform: translateY(24px) scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.announce-rays {
+  background: repeating-conic-gradient(
+    from 0deg,
+    color-mix(in srgb, var(--accent) 45%, #fff6c8) 0deg 9deg,
+    transparent 9deg 24deg
+  );
+  mask: radial-gradient(circle, #000 18%, transparent 68%);
+  border-radius: 50%;
+  opacity: 0.85;
+  animation: announce-spin 24s linear infinite;
+}
+
+.announce-glow {
+  background: radial-gradient(circle, color-mix(in srgb, var(--accent) 55%, #fff8d0) 0%, transparent 65%);
+  border-radius: 50%;
+}
+
+/* Tailwind's -translate-x-1/2 uses the `translate` property, so these can animate `transform` freely. */
+@keyframes announce-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.announce-confetti {
+  animation: announce-flutter 3.2s ease-in-out infinite;
+}
+
+@keyframes announce-flutter {
+  0%,
+  100% {
+    transform: translateY(0) rotate(0deg);
+  }
+  50% {
+    transform: translateY(10px) rotate(25deg);
+  }
+}
+
+.announce-bob {
+  animation: announce-bob 3s ease-in-out infinite;
+}
+
+@keyframes announce-bob {
+  0%,
+  100% {
+    transform: none;
+  }
+  50% {
+    transform: translateY(-5px);
+  }
+}
+
+/* Concave corners where the bump meets the card. */
+.announce-fillet-l {
+  background: radial-gradient(circle at 0 0, transparent 19.5px, var(--color-surface) 20px);
+}
+
+.announce-fillet-r {
+  background: radial-gradient(circle at 100% 0, transparent 19.5px, var(--color-surface) 20px);
+}
+
+.announce-stub {
+  background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 70%, #fff), var(--accent));
+  border-right: 2px dashed color-mix(in srgb, var(--accent) 40%, #fff);
+}
+
+.announce-ticket-body {
+  background: color-mix(in srgb, var(--accent) 14%, var(--color-surface));
+}
+
+.announce-ticket-title {
+  color: color-mix(in srgb, var(--accent) 72%, #000);
+}
+
+.announce-ticket-caption {
+  color: color-mix(in srgb, var(--accent) 55%, #000);
+}
+
+.dark .announce-ticket-body {
+  background: color-mix(in srgb, var(--accent) 18%, var(--color-surface));
+}
+
+.dark .announce-ticket-title {
+  color: color-mix(in srgb, var(--accent) 75%, #fff);
+}
+
+.dark .announce-ticket-caption {
+  color: color-mix(in srgb, var(--accent) 50%, #fff);
+}

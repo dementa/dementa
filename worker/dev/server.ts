@@ -108,6 +108,8 @@ const env: Env = {
   BETTER_AUTH_SECRET: devSecret(),
   BETTER_AUTH_URL: `http://localhost:${PORT}`,
   APP_ORIGINS: process.env.APP_ORIGINS,
+  OPENAI_API_KEY: process.env.OPENAI_API_KEY,
+  OPENAI_MODEL: process.env.OPENAI_MODEL,
   FILES: useR2
     ? r2Bucket({
         endpoint: R2_ENDPOINT!,

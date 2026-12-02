@@ -4,6 +4,7 @@ import { EditorContent, useEditor, type Editor, type JSONContent } from "@tiptap
 import { Loader2, Redo2, Save, Undo2, type LucideIcon } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { cloud, CloudError, parentPath } from "../cloud";
+import { saveToComputer } from "../saveToComputer";
 import { ContextMenu, menuAt, type MenuEntry, type OpenMenu } from "../ContextMenu";
 import { Backstage } from "./Backstage";
 import { FileDialog } from "./FileDialog";
@@ -626,6 +627,25 @@ export function DocsApp({ request }: { request?: DocsRequest | null }) {
 
   const save = () => (path ? writeTo(path) : setDialog("save"));
 
+  /** Saves a Word copy of the document on this computer, without touching Dementa Cloud. */
+  async function downloadWord() {
+    if (!editor) return;
+    setBusy("Preparing the Word file…");
+    try {
+      const body = editor.getHTML();
+      const { toWordFile, WORD_TYPE } = await import("./wordFile");
+      const word = await toWordFile(title, body, toPage(title, body, layout), layout);
+      // Names can't hold characters Windows or macOS refuse in file names.
+      const name = title.replace(/[\\/:*?"<>|]+/g, " ").trim() || "Document";
+      saveToComputer(new Blob([word], { type: WORD_TYPE }), `${name}.docx`);
+      setStatus({ text: "Downloaded to this computer" });
+    } catch (err) {
+      setStatus({ text: errorText(err), error: true });
+    } finally {
+      setBusy(null);
+    }
+  }
+
   // Documents opened from the Files app.
   const handled = useRef<number | null>(null);
   useEffect(() => {
@@ -1138,6 +1158,7 @@ export function DocsApp({ request }: { request?: DocsRequest | null }) {
           onOpen={() => (setBackstage(false), guard(() => setDialog("open")))}
           onSave={() => (setBackstage(false), save())}
           onSaveAs={() => (setBackstage(false), setDialog("save"))}
+          onDownload={() => (setBackstage(false), downloadWord())}
         />
       )}
 
